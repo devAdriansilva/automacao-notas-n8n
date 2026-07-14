@@ -1,0 +1,7 @@
+# Ignorar chaves privadas e credenciais do Google Cloud
+*.json
+!workflows/*.json  # Esta linha permite que apenas os JSONs da pasta workflows sejam enviados
+
+# Ignorar ficheiros de configuração locais
+.env
+credentials/
