@@ -1,13 +1,413 @@
 {
-  "type": "service_account",
-  "project_id": "seu-projeto-gcp-id-ficticio",
-  "private_key_id": "CHAVE_OCULTA_POR_SEGURANCA_123456789",
-  "private_key": "-----BEGIN PRIVATE KEY-----\nSUA_CHAVE_PRIVADA_DO_GOOGLE_CLOUD_DEVE_SER_INSERIDA_AQUI_APENAS_NO_SEU_AMBIENTE_LOCAL\n-----END PRIVATE KEY-----\n",
-  "client_email": "seu-robo-sheets@seu-projeto-gcp.iam.gserviceaccount.com",
-  "client_id": "000000000000000000000",
-  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-  "token_uri": "https://oauth2.googleapis.com/token",
-  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/seu-robo-sheets%40seu-projeto-gcp.iam.gserviceaccount.com",
-  "universe_domain": "googleapis.com"
+  "name": "Coletor de Notas - Corrigido",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        784
+      ],
+      "id": "e57b5f0e-3097-4c83-9a97-65aeee52d65b",
+      "name": "Telegram Trigger",
+      "webhookId": "068984ad-9021-4092-934e-941a1c409df8",
+      "credentials": {
+        "telegramApi": {
+          "id": "hYrGXwLZ4NeK1QW8",
+          "name": "Telegram account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-flash-lite-latest",
+          "mode": "list",
+          "cachedResultName": "models/gemini-flash-lite-latest"
+        },
+        "text": "Analise a imagem desta nota fiscal e extraia as seguintes informações. Você deve me retornar estritamente e apenas um objeto JSON limpo, sem blocos de código markdown (como ```json), contendo as seguintes chaves:\n\n{\n  \"Número da Nota\": \"número da nota fiscal\",\n  \"Fornecedor\": \"nome do fornecedor\",\n  \"CNPJ Fornecedor\": \"CNPJ do fornecedor\",\n  \"Valor Total\": \"valor total da nota em formato numérico (ex: 1500.50)\"\n}",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        784
+      ],
+      "id": "edc9f790-5ad6-41f0-b63e-fec7948205c6",
+      "name": "Analyze document",
+      "alwaysOutputData": false,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Aw0nXBiJC10J865F",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Captura todos os itens que vieram do nó do Gemini\nconst itens = $input.all();\n\n// 2. Busca o texto bruto gerado pelo Gemini usando a estrutura nativa em inglês\nconst textoBruto = $input.first().json.content.parts[0].text; \n\n// 3. Converte o texto bruto imitador de JSON em um objeto real de JavaScript\nconst dadosExtraidos = JSON.parse(textoBruto);\n\n// 4. Captura a data e hora atual de forma automática\nconst dataAtual = new Date().toLocaleDateString('pt-BR');\n\n// 5. Define o conferente padrão do sistema (Usando seu nome!)\nconst conferenteAtual = \"José Adriano Silva\";\n\n// 6. Une os dados da IA com os dados automáticos estruturados para a planilha\nconst resultadoFinal = {\n  \"Número da Nota\": dadosExtraidos[\"Número da Nota\"],\n  \"Fornecedor\": dadosExtraidos[\"Fornecedor\"],\n  \"CNPJ Fornecedor\": dadosExtraidos[\"CNPJ Fornecedor\"],\n  \"Valor Total\": dadosExtraidos[\"Valor Total\"],\n  \"Data de Recebimento\": dataAtual,\n  \"Conferente\": conferenteAtual\n};\n\n// 7. Devolve o objeto perfeitamente empacotado para o Google Sheets ler\nreturn [{ json: resultadoFinal }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        720
+      ],
+      "id": "f76b3507-4cff-4ff5-bf00-591b9d9562f1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Y4s4Non7onq8VfN7AYyA9VLCAMfCZOGdqtQsA81KJcM/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Página1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Y4s4Non7onq8VfN7AYyA9VLCAMfCZOGdqtQsA81KJcM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Data de Recebimento": "={{ $json.dadosNota[\"Data de Recebimento\"] }}",
+            "Número da Nota": "={{ $json.dadosNota[\"Número da Nota\"] }}",
+            "CNPJ Fornecedor": "={{ $json.dadosNota[\"CNPJ Fornecedor\"] }}",
+            "Valor Total": "={{ $json.dadosNota[\"Valor Total\"] }}",
+            "Conferente": "={{ $json.dadosNota[\"Conferente\"] }}",
+            "Fornecedor": "={{ $json.dadosNota[\"Fornecedor\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Data de Recebimento",
+              "displayName": "Data de Recebimento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Número da Nota",
+              "displayName": "Número da Nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fornecedor",
+              "displayName": "Fornecedor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CNPJ Fornecedor",
+              "displayName": "CNPJ Fornecedor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Valor Total",
+              "displayName": "Valor Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Conferente",
+              "displayName": "Conferente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1072,
+        1296
+      ],
+      "id": "40c7be02-a7a5-4ed7-838b-5ad4fde52418",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleApi": {
+          "id": "ggjLfKKaZT7JcP8t",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Y4s4Non7onq8VfN7AYyA9VLCAMfCZOGdqtQsA81KJcM/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Página1",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A1:Z200"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        384
+      ],
+      "id": "34b6ccee-adea-4f8f-85c7-11509de98b1f",
+      "name": " Validador de Duplicidade (Get row(s) in sheet )",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "ggjLfKKaZT7JcP8t",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Busca os dados estruturados da nota atual\nconst inputPrimeiroCode = $(\"Code in JavaScript\").first();\nif (!inputPrimeiroCode || !inputPrimeiroCode.json) {\n  throw new Error(\"Não foi possível encontrar os dados da nota atual.\");\n}\nconst notaAtual = inputPrimeiroCode.json;\n\n// 2. Busca os dados do nó do Google Sheets anterior\nlet notasSalvas = [];\ntry {\n  notasSalvas = $input.all();\n} catch (e) {\n  throw new Error(\"Não foi possível ler os dados do Google Sheets.\");\n}\n\n// Funções de limpeza\nfunction limparCNPJ(cnpj) {\n  if (!cnpj) return \"\";\n  return String(cnpj).replace(/[^\\d]/g, \"\");\n}\n\nfunction converterParaNumeroInteiro(numero) {\n  if (!numero) return 0;\n  return parseInt(String(numero).replace(/[^\\d]/g, \"\"), 10) || 0;\n}\n\nconst cnpjAtualLimpo = limparCNPJ(notaAtual[\"CNPJ Fornecedor\"]);\nconst numeroAtualLimpo = converterParaNumeroInteiro(notaAtual[\"Número da Nota\"]);\n\n// 3. Verifica duplicidade\nlet jaExiste = false;\nlet fornecedorDuplicado = \"\";\n\nfor (const item of notasSalvas) {\n  const notaPlanilha = item.json;\n  if (notaPlanilha) {\n    const cnpjPlanilhaLimpo = limparCNPJ(notaPlanilha[\"CNPJ Fornecedor\"]);\n    const numeroPlanilhaLimpo = converterParaNumeroInteiro(notaPlanilha[\"Número da Nota\"]);\n    \n    if (cnpjPlanilhaLimpo && numeroPlanilhaLimpo) {\n      if (cnpjPlanilhaLimpo === cnpjAtualLimpo && numeroPlanilhaLimpo === numeroAtualLimpo) {\n        jaExiste = true;\n        fornecedorDuplicado = notaPlanilha[\"Fornecedor\"] || \"Fornecedor Cadastrado\";\n        break; \n      }\n    }\n  }\n}\n\n// 4. RETORNO AMIGÁVEL (Sem quebrar o n8n!)\n// Enviamos uma resposta estruturada para o próximo nó decidir o caminho\nreturn [{\n  json: {\n    duplicada: jaExiste,\n    mensagem: jaExiste \n      ? `🚫 OPA, ADRIANO! A nota nº ${notaAtual[\"Número da Nota\"]} do fornecedor ${fornecedorDuplicado} já está cadastrada na sua planilha!` \n      : \"✅ Nota inédita! Salvando...\",\n    dadosNota: notaAtual\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        400
+      ],
+      "id": "fbcdc9e7-6195-4a28-87aa-db1fd1e057a4",
+      "name": "Validador de Duplicidade (Code in JavaScript1)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8b8514fc-87ee-40e8-a269-b85aefa0de84",
+              "leftValue": "={{ $json.duplicada }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        608
+      ],
+      "id": "38673f45-d531-46cd-a4b8-8a0d4d70e8bf",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.from.id }}",
+        "text": "={{ $json.mensagem }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1072,
+        624
+      ],
+      "id": "573af889-caf2-46c7-be8b-df997feac65d",
+      "name": "Send a text message",
+      "webhookId": "91b377fb-2329-4607-9fcc-a9b9ce130fc8",
+      "credentials": {
+        "telegramApi": {
+          "id": "20uQHmAwBT97ZUPm",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.photo.slice(-1)[0].file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        368
+      ],
+      "id": "76244fec-f020-4bbb-bff2-f17a45f3ecf0",
+      "name": "Get a file",
+      "webhookId": "085a75f1-0a06-466a-96ac-a9203260dfdb",
+      "credentials": {
+        "telegramApi": {
+          "id": "hYrGXwLZ4NeK1QW8",
+          "name": "Telegram account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": " Validador de Duplicidade (Get row(s) in sheet )",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    " Validador de Duplicidade (Get row(s) in sheet )": {
+      "main": [
+        [
+          {
+            "node": "Validador de Duplicidade (Code in JavaScript1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validador de Duplicidade (Code in JavaScript1)": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Analyze document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "861815b3-000f-4730-80a4-0a23b083e5f8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0c76af5e56a1294ab3412cc6feb78e691acb79eba78dd9c87b6c80ff4bd0fb02"
+  },
+  "nodeGroups": [],
+  "id": "5v2Mfz9SpE5NCnig",
+  "tags": []
 }
