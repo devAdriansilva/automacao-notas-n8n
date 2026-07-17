@@ -1,0 +1,265 @@
+{
+  "name": "Gerador de relatórios - Corrigido",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        752
+      ],
+      "id": "0b5292be-c455-49d6-a060-a27cebc0949f",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const itens = $input.all();\n\n// Se o primeiro item for vazio ou não houver dados reais na planilha\nif (itens.length === 0 || !itens[0].json || Object.keys(itens[0].json).length === 0) {\n  return [{\n    json: {\n      quantidade: 0,\n      somaTotal: \"0,00\",\n      listaNotas: \"Nenhum recebimento registrado na planilha até o momento.\"\n    }\n  }];\n}\n\nlet totalNotas = 0;\nlet valorConsolidado = 0;\nlet detalhesNotas = [];\n\nfor (const item of itens) {\n  const dados = item.json;\n  \n  // Garante que só processa se houver de fato um número de nota\n  const numeroNota = dados[\"Número da Nota\"];\n  if (!numeroNota) continue;\n\n  const fornecedorRaw = dados[\"Fornecedor\"] || \"Não informado\";\n  const valorTexto = dados[\"Valor Total\"] || \"0\";\n\n  // --- SANITIZAÇÃO DO FORNECEDOR PARA EVITAR ERRO NO TELEGRAM ---\n  // Remove ou substitui caracteres que quebram as entidades do Telegram (Markdown/HTML)\n  const fornecedor = fornecedorRaw\n    .toString()\n    .replace(/&/g, \"&amp;\")  // Corrige o \"E comercial\" para formato HTML seguro\n    .replace(/</g, \"&lt;\")   // Evita que o Telegram ache que abriu uma tag HTML\n    .replace(/>/g, \"&gt;\")   // Evita fechar tags fantasmas\n    .replace(/[_*`[\\]()]/g, \"\"); // Remove caracteres especiais de Markdown que causam problemas\n\n  // --- TRATAMENTO ROBUSTO DO VALOR ---\n  let valorString = valorTexto.toString().trim();\n  \n  // Se o número vier no formato americano com ponto e vírgula (ex: 1,250.50), limpamos a vírgula\n  if (valorString.includes(',') && valorString.includes('.')) {\n    valorString = valorString.replace(/,/g, '');\n  } else if (valorString.includes(',')) {\n    // Se vier no formato brasileiro puro (ex: 725,99), trocamos a vírgula pelo ponto decimal\n    valorString = valorString.replace(',', '.');\n  }\n  \n  // Agora removemos qualquer caractere restante que não seja número, ponto decimal ou sinal de menos\n  const valorLimpo = parseFloat(valorString.replace(/[^\\d.-]/g, ''));\n\n  totalNotas++;\n  if (!isNaN(valorLimpo)) {\n    valorConsolidado += valorLimpo;\n  }\n  \n  // Formata o valor individual da nota para exibir bonito com duas casas decimais e vírgula\n  const valorFormatado = isNaN(valorLimpo) ? \"0,00\" : valorLimpo.toFixed(2).replace('.', ',');\n  detalhesNotas.push(`• Nota: ${numeroNota} | Fornecedor: ${fornecedor} | Valor: R$ ${valorFormatado}`);\n}\n\n// Se encontrou cabeçalho mas nenhuma linha válida de nota\nif (totalNotas === 0) {\n  return [{\n    json: {\n      quantidade: 0,\n      somaTotal: \"0,00\",\n      listaNotas: \"Nenhum recebimento registrado na planilha até o momento.\"\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    quantidade: totalNotas,\n    somaTotal: valorConsolidado.toFixed(2).replace('.', ','),\n    listaNotas: detalhesNotas.join('\\n')\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        784
+      ],
+      "id": "63233546-fe93-4d32-b403-4e51e0732d34",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-flash-lite-latest",
+          "mode": "list",
+          "cachedResultName": "models/gemini-flash-lite-latest"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Você é um assistente do Setor de Recebimento altamente profissional. Escreva um resumo diário consolidado para os gestores com base nos seguintes dados de notas fiscais recebidas hoje:\n\n- Quantidade de notas: {{ $json.quantidade }}\n- Valor Total Gasto: R$ {{ $json.somaTotal }}\n- Detalhes das Notas:\n{{ $json.listaNotas }}\n\nEscreva uma mensagem clara, objetiva e muito bem formatada (use negritos, emojis adequados e espaçamentos amigáveis) para ser lida no Telegram. \n\nSiga estritamente estas diretrizes:\n1. O título/tema da mensagem deve ser \"Resumo de Recebimento\" (não utilize \"Relatório diário de contas a pagar\").\n2. Dirija-se aos destinatários como \"gestores\" (substituindo qualquer menção a \"membros da diretoria\").\n3. No final da mensagem, assine apenas como \"Setor de Recebimento\".\n4. Remova qualquer mensagem ou linha de status do final do relatório.\n5. Se a quantidade de notas for 0 ou não houver dados, faça uma mensagem amigável e direta informando apenas que não houve recebimentos na data de hoje.\n\nIMPORTANTE: Devolva APENAS o texto formatado do relatório, sem introduções de chat do tipo \"Aqui está o resumo...\" ou \"Claro, vou ajustar...\". Vá direto ao ponto."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        992
+      ],
+      "id": "c3347438-5173-47af-a2c3-34982462477c",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Aw0nXBiJC10J865F",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.content.parts[0].text }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1008,
+        624
+      ],
+      "id": "e448b219-0e6f-48d2-b45e-3728c3a8e400",
+      "name": "Send a text message",
+      "webhookId": "bbf7e47b-0bcc-4f2c-9f7a-7c9b2e518313",
+      "credentials": {
+        "telegramApi": {
+          "id": "20uQHmAwBT97ZUPm",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        480
+      ],
+      "id": "fc60c0e5-ce45-42ab-84e5-ffb09101c947",
+      "name": "Telegram Trigger",
+      "webhookId": "dd818177-1072-4f61-b984-996092939f87",
+      "credentials": {
+        "telegramApi": {
+          "id": "20uQHmAwBT97ZUPm",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Y4s4Non7onq8VfN7AYyA9VLCAMfCZOGdqtQsA81KJcM"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Página1"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        768
+      ],
+      "id": "a1408cd5-2324-4d78-bec7-8d34687d97e2",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "ggjLfKKaZT7JcP8t",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d5345d8f-55a0-4bca-ae05-a20dcf3c79c0",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "/relatorio",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        784,
+        528
+      ],
+      "id": "e542e363-c9c8-4a40-95d4-8af31fc3daba",
+      "name": "Validador de Comando"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validador de Comando",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validador de Comando": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "9cb5a08c-2006-4769-80b6-3b8ec38e1b10",
+  "meta": {
+    "instanceId": "0c76af5e56a1294ab3412cc6feb78e691acb79eba78dd9c87b6c80ff4bd0fb02"
+  },
+  "nodeGroups": [],
+  "id": "POO1V3Y6RT2iNcdD",
+  "tags": []
+}
